@@ -1,0 +1,21 @@
+# Secrets
+.mcp.json
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Local data
+backend/smartpocket.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Node
+node_modules/
+dist/
+
+# Logs
+*.log
