@@ -13,7 +13,7 @@ DEFAULT_CATEGORIES = [
             {"key": "store_name", "label": "Store Name", "type": "text"},
             {"key": "code", "label": "Voucher Code", "type": "text"},
             {"key": "amount", "label": "Amount (ILS)", "type": "number"},
-            {"key": "expiration_date", "label": "Expiration Date", "type": "date"},
+            {"key": "expiration_date", "label": "Expiration Date", "type": "date", "expires": True},
         ],
     },
     {
@@ -24,7 +24,7 @@ DEFAULT_CATEGORIES = [
             {"key": "store_name", "label": "Store Name", "type": "text"},
             {"key": "purchase_date", "label": "Purchase Date", "type": "date"},
             {"key": "price", "label": "Price (ILS)", "type": "number"},
-            {"key": "warranty_expiration", "label": "Warranty Expiration", "type": "date"},
+            {"key": "warranty_expiration", "label": "Warranty Expiration", "type": "date", "expires": True},
         ],
     },
     {
@@ -51,8 +51,23 @@ DEFAULT_CATEGORIES = [
 
 
 def seed_default_categories(db: Session) -> None:
-    existing = set(db.scalars(select(Category.name)))
+    existing = {c.name: c for c in db.scalars(select(Category))}
     for data in DEFAULT_CATEGORIES:
-        if data["name"] not in existing:
+        category = existing.get(data["name"])
+        if category is None:
             db.add(Category(**data))
+        else:
+            _add_expiry_flags(category, data["dynamic_fields"])
     db.commit()
+
+
+def _add_expiry_flags(category: Category, default_fields: list[dict]) -> None:
+    """Databases created before FR-06 lack the `expires` flag on the default date fields."""
+    flagged = {f["key"] for f in default_fields if f.get("expires")}
+    fields = category.dynamic_fields or []
+    if not any(f["key"] in flagged and "expires" not in f for f in fields):
+        return
+    # Assign a new list: SQLAlchemy doesn't notice in-place changes to a JSON column.
+    category.dynamic_fields = [
+        {**f, "expires": True} if f["key"] in flagged and "expires" not in f else f for f in fields
+    ]

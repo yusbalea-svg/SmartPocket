@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { FileText } from 'lucide-react'
 import CategoryIcon from './CategoryIcon.jsx'
+import ExpiryBadge from './ExpiryBadge.jsx'
 import { colorClasses } from '../lib/colors.js'
+import { itemAlert } from '../lib/expiry.js'
 import { topFields } from '../lib/format.js'
 
 function Preview({ item, category }) {
@@ -68,16 +70,18 @@ export function CategoryPlaceholder({ category, size = 'size-12' }) {
 export default function ItemCard({ item, category, onOpen }) {
   const fields = topFields(item, category)
   const badge = colorClasses(category?.color).badge
+  const alert = itemAlert(item, category)
 
   return (
     <button
       type="button"
       onClick={() => onOpen(item)}
-      aria-label={`Open ${item.title}`}
+      aria-label={`Open ${item.title}${alert ? ` (${alert.text})` : ''}`}
       className="group flex flex-col overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
     >
-      <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         <Preview item={item} category={category} />
+        {alert && <ExpiryBadge alert={alert} className="absolute top-2 left-2" />}
       </div>
 
       <div className="flex w-full flex-1 flex-col gap-3 p-4">

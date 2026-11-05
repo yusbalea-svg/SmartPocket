@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Header from './components/Header.jsx'
 import CategoryTabs from './components/CategoryTabs.jsx'
 import ItemGrid from './components/ItemGrid.jsx'
 import ItemDetail from './components/ItemDetail.jsx'
-import AddItemModal from './components/AddItemModal.jsx'
-import { getCategories, getItems } from './api.js'
+import ItemFormModal from './components/ItemFormModal.jsx'
+import NewCategoryModal from './components/NewCategoryModal.jsx'
+import Toast from './components/Toast.jsx'
+import { deleteItem, getCategories, getItems } from './api.js'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -26,7 +28,12 @@ export default function App() {
   const [error, setError] = useState(null)
   const [openItem, setOpenItem] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [creatingCategory, setCreatingCategory] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [toast, setToast] = useState(null)
+  const showToast = useCallback((t) => setToast({ ...t, id: Date.now() }), [])
+  const dismissToast = useCallback(() => setToast(null), [])
 
   const debouncedSearch = useDebounced(search.trim(), SEARCH_DEBOUNCE_MS)
   const categoriesById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
@@ -54,11 +61,33 @@ export default function App() {
     return () => controller.abort()
   }, [selectedId, debouncedSearch, refreshKey])
 
-  function handleCreated(item) {
+  const refresh = () => setRefreshKey((k) => k + 1)
+
+  function handleSaved(item) {
+    if (editing) showToast({ tone: 'success', title: 'Changes saved' })
     setAdding(false)
-    setRefreshKey((k) => k + 1)
-    // Show the new item right away, even if the current tab or search would hide it.
+    setEditing(null)
+    refresh()
+    // Show the item right away, even if the current tab or search would hide it.
     setOpenItem(item)
+  }
+
+  async function handleDelete(item) {
+    await deleteItem(item.id)
+    setOpenItem(null)
+    refresh()
+    showToast({ tone: 'success', title: `Deleted "${item.title}"` })
+  }
+
+  function handleCategoryCreated(category) {
+    setCreatingCategory(false)
+    setCategories((cs) => [...cs, category])
+    setSelectedId(category.id)
+    showToast({
+      tone: 'success',
+      title: `Created "${category.name}"`,
+      message: 'Use "Add item" to save the first item in it.',
+    })
   }
 
   const selected = categoriesById.get(selectedId)
@@ -73,7 +102,12 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        <CategoryTabs categories={categories} selectedId={selectedId} onSelect={setSelectedId} />
+        <CategoryTabs
+          categories={categories}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onNewCategory={() => setCreatingCategory(true)}
+        />
 
         <div className="flex items-baseline justify-between">
           <h2 className="text-xl font-semibold tracking-tight">{selected ? selected.name : 'All items'}</h2>
@@ -94,22 +128,36 @@ export default function App() {
         />
       </main>
 
-      {openItem && (
+      {/* The edit form replaces the detail view; closing the form brings the detail back. */}
+      {openItem && !editing && (
         <ItemDetail
           item={openItem}
           category={categoriesById.get(openItem.category_id)}
           onClose={() => setOpenItem(null)}
+          onEdit={() => setEditing(openItem)}
+          onDelete={() => handleDelete(openItem)}
         />
       )}
 
-      {adding && (
-        <AddItemModal
+      {(adding || editing) && (
+        <ItemFormModal
           categories={categories}
+          item={editing}
           defaultCategoryId={selectedId}
-          onClose={() => setAdding(false)}
-          onCreated={handleCreated}
+          onClose={() => (editing ? setEditing(null) : setAdding(false))}
+          onSaved={handleSaved}
         />
       )}
+
+      {creatingCategory && (
+        <NewCategoryModal
+          categories={categories}
+          onClose={() => setCreatingCategory(false)}
+          onCreated={handleCategoryCreated}
+        />
+      )}
+
+      <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   )
 }

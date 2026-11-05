@@ -15,6 +15,8 @@ class DynamicField(BaseModel):
     key: str
     label: str = Field(min_length=1, max_length=100)
     type: FieldType
+    # FR-06: date fields with this flag get an alert badge as the date approaches.
+    expires: bool = False
 
     @field_validator("key")
     @classmethod
@@ -28,7 +30,7 @@ class CategoryCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     icon: str = Field(min_length=1, max_length=50)
     color: str = Field(min_length=1, max_length=20)
-    dynamic_fields: list[DynamicField] = Field(default_factory=list)
+    dynamic_fields: list[DynamicField] = Field(default_factory=list, max_length=20)
 
     @field_validator("name")
     @classmethod
@@ -44,6 +46,8 @@ class CategoryCreate(BaseModel):
         keys = [f.key for f in v]
         if len(keys) != len(set(keys)):
             raise ValueError("dynamic field keys must be unique")
+        if any(f.expires and f.type != "date" for f in v):
+            raise ValueError("only date fields can have expiry alerts")
         return v
 
 

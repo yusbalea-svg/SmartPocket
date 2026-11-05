@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { ExternalLink, FileText } from 'lucide-react'
+import { ExternalLink, FileText, Loader2, Pencil, Trash2 } from 'lucide-react'
 import CategoryIcon from './CategoryIcon.jsx'
 import CopyButton from './CopyButton.jsx'
+import ExpiryBadge from './ExpiryBadge.jsx'
 import { CategoryPlaceholder, PdfBadge } from './ItemCard.jsx'
 import Modal from './Modal.jsx'
 import { colorClasses } from '../lib/colors.js'
+import { dateAlert } from '../lib/expiry.js'
 import { formatFieldValue, formatTimestamp } from '../lib/format.js'
 
 function Media({ item, category }) {
@@ -50,7 +52,75 @@ function Media({ item, category }) {
   return <CategoryPlaceholder category={category} size="size-16" />
 }
 
-export default function ItemDetail({ item, category, onClose }) {
+/** `onDelete` returns a promise; while it runs the dialog stays open, and a rejection is shown inline. */
+function Actions({ onEdit, onDelete }) {
+  const [confirming, setConfirming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function handleDelete() {
+    setDeleting(true)
+    setError(null)
+    try {
+      await onDelete()
+    } catch (err) {
+      setError(err.message)
+      setDeleting(false)
+    }
+  }
+
+  if (confirming) {
+    return (
+      <div role="alertdialog" aria-labelledby="delete-confirm-text" className="flex flex-wrap items-center gap-3 border-t border-rose-200 bg-rose-50 px-5 py-3">
+        <p id="delete-confirm-text" className="min-w-0 flex-1 text-sm text-rose-900">
+          {error ?? "Delete this item? Its attached file is removed from disk too. This can't be undone."}
+        </p>
+        <button
+          type="button"
+          onClick={() => setConfirming(false)}
+          disabled={deleting}
+          className="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-white disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={deleting}
+          autoFocus
+          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-60"
+        >
+          {deleting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+          {deleting ? 'Deleting…' : 'Delete item'}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex items-center gap-3 border-t border-slate-200 px-5 py-3">
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
+      >
+        <Trash2 className="size-4" aria-hidden="true" />
+        Delete
+      </button>
+      <span className="flex-1" />
+      <button
+        type="button"
+        onClick={onEdit}
+        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+      >
+        <Pencil className="size-4" aria-hidden="true" />
+        Edit
+      </button>
+    </div>
+  )
+}
+
+export default function ItemDetail({ item, category, onClose, onEdit, onDelete }) {
   const badge = colorClasses(category?.color).badge
   const fields = category?.dynamic_fields ?? []
 
@@ -94,6 +164,7 @@ export default function ItemDetail({ item, category, onClose }) {
                 {fields.map((field) => {
                   const raw = item.custom_data?.[field.key]
                   const display = formatFieldValue(raw, field.type)
+                  const alert = field.type === 'date' && field.expires ? dateAlert(raw) : null
                   return (
                     <div key={field.key} className="flex items-center gap-3 px-3 py-2.5">
                       <dt className="w-2/5 shrink-0 text-sm text-slate-500">{field.label}</dt>
@@ -102,8 +173,11 @@ export default function ItemDetail({ item, category, onClose }) {
                           <span className="text-sm text-slate-300">—</span>
                         ) : (
                           <>
-                            <span className="min-w-0 text-sm font-medium break-words text-slate-900" dir="auto">
-                              {display}
+                            <span className="flex min-w-0 flex-col items-end gap-1">
+                              <span className="text-sm font-medium break-words text-slate-900" dir="auto">
+                                {display}
+                              </span>
+                              {alert && <ExpiryBadge alert={alert} />}
                             </span>
                             {field.type === 'text' && <CopyButton value={raw} label={`Copy ${field.label}`} />}
                           </>
@@ -139,6 +213,7 @@ export default function ItemDetail({ item, category, onClose }) {
           </p>
         </div>
       </div>
+      <Actions onEdit={onEdit} onDelete={onDelete} />
     </Modal>
   )
 }

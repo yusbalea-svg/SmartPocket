@@ -221,3 +221,35 @@ def test_images_have_no_separate_thumbnail(client):
 def test_timestamps_are_utc(client):
     item = _create_item(client).json()
     assert item["created_at"].endswith("Z") or item["created_at"].endswith("+00:00")
+
+
+def test_default_date_fields_have_expiry_alerts(client):
+    cats = {c["name"]: c for c in client.get("/api/categories").json()}
+    expiring = lambda name: [f["key"] for f in cats[name]["dynamic_fields"] if f["expires"]]
+    assert expiring("Gift Cards") == ["expiration_date"]
+    assert expiring("Invoices & Warranties") == ["warranty_expiration"]  # not purchase_date
+    assert expiring("Recipes") == []
+
+
+def test_seed_adds_expiry_flag_to_existing_default_categories(client):
+    from app.database import SessionLocal
+    from app.models import Category
+    from app.seed import seed_default_categories
+
+    with SessionLocal() as db:
+        gift = db.query(Category).filter_by(name="Gift Cards").one()
+        gift.dynamic_fields = [{k: v for k, v in f.items() if k != "expires"} for f in gift.dynamic_fields]
+        db.commit()
+        seed_default_categories(db)
+        db.refresh(gift)
+        assert [f["key"] for f in gift.dynamic_fields if f.get("expires")] == ["expiration_date"]
+
+
+def test_create_category_expiry_only_on_date_fields(client):
+    body = {"name": "Pets", "icon": "paw-print", "color": "teal"}
+    bad = [{"key": "vet", "label": "Vet", "type": "text", "expires": True}]
+    assert client.post("/api/categories", json={**body, "dynamic_fields": bad}).status_code == 422
+    good = [{"key": "vaccine_due", "label": "Vaccine due", "type": "date", "expires": True}]
+    res = client.post("/api/categories", json={**body, "dynamic_fields": good})
+    assert res.status_code == 201
+    assert res.json()["dynamic_fields"][0]["expires"] is True

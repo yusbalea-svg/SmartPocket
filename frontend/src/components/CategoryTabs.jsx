@@ -1,4 +1,4 @@
-import { LayoutGrid } from 'lucide-react'
+import { LayoutGrid, Plus } from 'lucide-react'
 import CategoryIcon from './CategoryIcon.jsx'
 import { colorClasses } from '../lib/colors.js'
 
@@ -18,24 +18,34 @@ function Tab({ active, activeClass, onClick, children }) {
   )
 }
 
-export default function CategoryTabs({ categories, selectedId, onSelect }) {
+export default function CategoryTabs({ categories, selectedId, onSelect, onNewCategory }) {
   return (
-    <nav role="tablist" aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-      <Tab active={selectedId == null} activeClass="bg-slate-900 text-white" onClick={() => onSelect(null)}>
-        <LayoutGrid className="size-4" aria-hidden="true" />
-        All
-      </Tab>
-      {categories.map((category) => (
-        <Tab
-          key={category.id}
-          active={selectedId === category.id}
-          activeClass={colorClasses(category.color).active}
-          onClick={() => onSelect(category.id)}
-        >
-          <CategoryIcon name={category.icon} className="size-4" />
-          {category.name}
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <nav role="tablist" aria-label="Categories" className="flex gap-2">
+        <Tab active={selectedId == null} activeClass="bg-slate-900 text-white" onClick={() => onSelect(null)}>
+          <LayoutGrid className="size-4" aria-hidden="true" />
+          All
         </Tab>
-      ))}
-    </nav>
+        {categories.map((category) => (
+          <Tab
+            key={category.id}
+            active={selectedId === category.id}
+            activeClass={colorClasses(category.color).active}
+            onClick={() => onSelect(category.id)}
+          >
+            <CategoryIcon name={category.icon} className="size-4" />
+            {category.name}
+          </Tab>
+        ))}
+      </nav>
+      <button
+        type="button"
+        onClick={onNewCategory}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-3.5 py-1.5 text-sm font-medium text-slate-500 transition hover:border-slate-400 hover:bg-white hover:text-slate-900"
+      >
+        <Plus className="size-4" aria-hidden="true" />
+        New category
+      </button>
+    </div>
   )
 }
